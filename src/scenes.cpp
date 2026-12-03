@@ -12,10 +12,11 @@ using gs = GameSystem;
 
 static std::string res_path(const std::string &rel_path) {
     if (std::ifstream(rel_path).good()) return rel_path;
-    std::string parent = "../" + rel_path;
-    if (std::ifstream(parent).good()) return parent;
-    std::string fallback = "stealth_game/" + rel_path;
-    if (std::ifstream(fallback).good()) return fallback;
+    const char *prefixes[] = {"bin/", "../", "../../", "../../../", "stealth_game/"};
+    for (const char *p : prefixes) {
+        std::string candidate = std::string(p) + rel_path;
+        if (std::ifstream(candidate).good()) return candidate;
+    }
     return rel_path;
 }
 

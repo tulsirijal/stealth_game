@@ -35,7 +35,7 @@ void LevelSystem::load_level(const std::string& path, float tile_size) {
   std::string buffer;
 
   // Load in file to buffer
-  std::ifstream f(path);
+  std::ifstream f(path, std::ios::binary);
   if (f.good()) {
     f.seekg(0, std::ios::end);
     buffer.resize(f.tellg());
