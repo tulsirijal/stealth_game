@@ -3,31 +3,11 @@
 #include "renderer.hpp"
 #include "level_system.hpp"
 #include "scenes.hpp"
+#include <algorithm>
 #include <cmath>
 
 using ls = LevelSystem;
 using param = Parameters;
-
-ShapeComponent::ShapeComponent(Entity *const p) : Component(p) {}
-
-void ShapeComponent::update(const float &dt) {
-    if (_shape) {
-        _shape->setPosition(_parent->get_position());
-        _shape->setRotation(_parent->get_rotation());
-    }
-}
-
-void ShapeComponent::render() {
-    if (_shape && _parent->is_visible()) {
-        _shape->setPosition(_parent->get_position());
-        _shape->setRotation(_parent->get_rotation());
-        Renderer::queue(_shape.get());
-    }
-}
-
-sf::Shape &ShapeComponent::get_shape() const {
-    return *_shape;
-}
 
 SpriteComponent::SpriteComponent(Entity *const p) : Component(p) {}
 
@@ -110,7 +90,6 @@ void ActorMovementComponent::steer_velocity(const sf::Vector2f &desired_velocity
 
 void ActorMovementComponent::apply_impulse(const sf::Vector2f &velocity_impulse) {
     if (!b2Body_IsValid(_body_id)) return;
-    // Scale desired delta-v by body mass because Box2D expects linear momentum (kg * m/s)
     const float mass = b2Body_GetMass(_body_id);
     const b2Vec2 dv = Physics::sv2_to_bv2(velocity_impulse);
     b2Body_ApplyLinearImpulseToCenter(_body_id, {dv.x * mass, dv.y * mass}, true);
@@ -121,26 +100,10 @@ sf::Vector2f ActorMovementComponent::get_velocity() const {
     return Physics::bv2_to_sv2(b2Body_GetLinearVelocity(_body_id));
 }
 
-void ActorMovementComponent::teleport(const sf::Vector2f &pos) {
-    _parent->set_position(pos);
-    if (b2Body_IsValid(_body_id)) {
-        b2Body_SetTransform(_body_id, Physics::sv2_to_bv2(pos), b2MakeRot(0.0f));
-        b2Body_SetLinearVelocity(_body_id, {0.0f, 0.0f});
-    }
-}
-
 void ActorMovementComponent::sync_from_physics() {
     if (b2Body_IsValid(_body_id)) {
         _parent->set_position(Physics::bv2_to_sv2(b2Body_GetPosition(_body_id)));
     }
-}
-
-float ActorMovementComponent::get_speed() const {
-    return _speed;
-}
-
-void ActorMovementComponent::set_speed(float speed) {
-    _speed = speed;
 }
 
 void ActorMovementComponent::update(const float &dt) {
@@ -152,10 +115,6 @@ PlayerMovementComponent::PlayerMovementComponent(Entity *p)
       _stamina(param::sneak_max_duration),
       _max_stamina(param::sneak_max_duration),
       _exhausted(false) {
-    _visor.setRadius(3.5f);
-    _visor.setOrigin(3.5f, 3.5f);
-    _visor.setFillColor(sf::Color(255, 235, 100));
-
     _stealth_ring.setRadius(param::entity_size + 4.0f);
     _stealth_ring.setOrigin(param::entity_size + 4.0f, param::entity_size + 4.0f);
     _stealth_ring.setFillColor(sf::Color::Transparent);
@@ -164,16 +123,11 @@ PlayerMovementComponent::PlayerMovementComponent(Entity *p)
 }
 
 void PlayerMovementComponent::update(const float &dt) {
-    sync_from_physics();
-
     bool want_sneak = sf::Keyboard::isKeyPressed(sf::Keyboard::LShift) ||
                       sf::Keyboard::isKeyPressed(sf::Keyboard::RShift);
 
-    // Lockout after full stamina drain until recharged to 25% (1.0s)
-    if (_exhausted) {
-        if (_stamina >= 1.0f) {
-            _exhausted = false;
-        }
+    if (_exhausted && _stamina >= 1.0f) {
+        _exhausted = false;
     }
 
     if (want_sneak && !_exhausted && _stamina > 0.0f) {
@@ -204,7 +158,7 @@ void PlayerMovementComponent::update(const float &dt) {
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right) || sf::Keyboard::isKeyPressed(sf::Keyboard::D))
         dir.x += 1.0f;
 
-    float len = sqrt(dir.x * dir.x + dir.y * dir.y);
+    float len = std::sqrt(dir.x * dir.x + dir.y * dir.y);
     if (len > 0.1f) {
         dir /= len;
         _facing = dir;
@@ -215,9 +169,7 @@ void PlayerMovementComponent::update(const float &dt) {
         _making_noise = false;
     }
 
-    sf::Vector2f p_pos = _parent->get_position();
-    _visor.setPosition(p_pos + _facing * (param::entity_size + 1.0f));
-    _stealth_ring.setPosition(p_pos);
+    _stealth_ring.setPosition(_parent->get_position());
 }
 
 void PlayerMovementComponent::render() {
@@ -244,21 +196,30 @@ void GuardComponent::set_patrol_direction(sf::Vector2f dir) {
 bool GuardComponent::_can_see_player(const sf::Vector2f &player_pos, bool player_sneaking) {
     sf::Vector2f g_pos = _parent->get_position();
     sf::Vector2f diff = player_pos - g_pos;
-    float dist = sqrt(diff.x * diff.x + diff.y * diff.y);
+    float dist = std::sqrt(diff.x * diff.x + diff.y * diff.y);
 
-    float max_range = player_sneaking 
-        ? (param::guard_vision_range * param::sneak_vision_reduction) 
+    float max_range = player_sneaking
+        ? (param::guard_vision_range * param::sneak_vision_reduction)
         : param::guard_vision_range;
 
     if (dist > max_range || dist < 0.001f) return false;
 
-    // Sneaking narrows the effective detection cone (0.88 dot ~= 28 deg half-angle)
     const float half_angle_rad = param::guard_fov_half_angle_deg * param::pi / 180.0f;
     float min_dot = player_sneaking ? 0.88f : std::cos(half_angle_rad);
     float dot = (diff.x * _direction.x + diff.y * _direction.y) / dist;
     if (dot < min_dot) return false;
 
     return !Physics::cast_ray(g_pos, diff).hit;
+}
+
+void GuardComponent::_turn_toward(const sf::Vector2f &target_dir, float dt) {
+    float turn_speed = 3.5f * dt;
+    _direction.x += (target_dir.x - _direction.x) * turn_speed;
+    _direction.y += (target_dir.y - _direction.y) * turn_speed;
+    float d_len = std::sqrt(_direction.x * _direction.x + _direction.y * _direction.y);
+    if (d_len > 0.001f) {
+        _direction /= d_len;
+    }
 }
 
 void GuardComponent::_update_vision_cone() {
@@ -278,7 +239,6 @@ void GuardComponent::_update_vision_cone() {
     sf::Color edge_colour = colour;
     edge_colour.a = static_cast<sf::Uint8>(colour.a / 3);
 
-    // TriangleFan layout: vertex 0 is the guard, vertices 1..N are ray-clipped perimeter points
     _vision_cone[0] = sf::Vertex(g_pos, colour);
 
     const int rays = param::guard_vision_rays;
@@ -294,8 +254,6 @@ void GuardComponent::_update_vision_cone() {
 }
 
 void GuardComponent::update(const float &dt) {
-    sync_from_physics();
-
     auto game = std::dynamic_pointer_cast<GameScene>(Scenes::game);
     _seeing_player = false;
 
@@ -329,40 +287,22 @@ void GuardComponent::update(const float &dt) {
     if (_state == CHASE) {
         _speed = param::guard_chase_speed;
 
-        if (_seeing_player) {
-            if (game && game->get_player()) {
-                sf::Vector2f diff = game->get_player()->get_position() - _parent->get_position();
-                float len = sqrt(diff.x * diff.x + diff.y * diff.y);
-                if (len > 5.0f) {
-                    sf::Vector2f target_dir = diff / len;
-                    // Gradual turn rate gives the player a window to break line-of-sight around corners
-                    float turn_speed = 3.5f * dt;
-                    _direction.x += (target_dir.x - _direction.x) * turn_speed;
-                    _direction.y += (target_dir.y - _direction.y) * turn_speed;
-                    float d_len = sqrt(_direction.x * _direction.x + _direction.y * _direction.y);
-                    if (d_len > 0.001f) {
-                        _direction /= d_len;
-                    }
-                    steer_velocity(_direction * _speed, dt);
-                } else {
-                    steer_velocity({0.0f, 0.0f}, dt);
-                }
+        if (_seeing_player && game && game->get_player()) {
+            sf::Vector2f diff = game->get_player()->get_position() - _parent->get_position();
+            float len = std::sqrt(diff.x * diff.x + diff.y * diff.y);
+            if (len > 5.0f) {
+                _turn_toward(diff / len, dt);
+                steer_velocity(_direction * _speed, dt);
+            } else {
+                steer_velocity({0.0f, 0.0f}, dt);
             }
         } else {
             _search_timer -= dt;
             sf::Vector2f diff = _last_seen_pos - _parent->get_position();
-            float len = sqrt(diff.x * diff.x + diff.y * diff.y);
+            float len = std::sqrt(diff.x * diff.x + diff.y * diff.y);
 
             if (len > 15.0f) {
-                sf::Vector2f move_dir = diff / len;
-                float turn_speed = 3.5f * dt;
-                _direction.x += (move_dir.x - _direction.x) * turn_speed;
-                _direction.y += (move_dir.y - _direction.y) * turn_speed;
-                float d_len = sqrt(_direction.x * _direction.x + _direction.y * _direction.y);
-                if (d_len > 0.001f) {
-                    _direction /= d_len;
-                }
-
+                _turn_toward(diff / len, dt);
                 if (_has_wall_ahead(_direction, param::actor_collider_radius + 4.0f)) {
                     _search_timer = 0.0f;
                     steer_velocity({0.0f, 0.0f}, dt);
@@ -459,7 +399,6 @@ WallColliderComponent::WallColliderComponent(Entity *const p) : Component(p) {
     body_def.type = b2_staticBody;
     _body_id = b2CreateBody(Physics::get_world_id(), &body_def);
 
-    // Merge contiguous horizontal WALL runs into single Box2D boxes to reduce shape count
     for (int y = 0; y < ls::get_height(); ++y) {
         int x = 0;
         while (x < ls::get_width()) {

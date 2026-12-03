@@ -1,5 +1,3 @@
-#include <iostream>
-#include <vector>
 #include <SFML/Graphics.hpp>
 #include "game_parameters.hpp"
 #include "scenes.hpp"

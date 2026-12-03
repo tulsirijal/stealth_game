@@ -3,7 +3,6 @@
 #include "components.hpp"
 #include "renderer.hpp"
 #include "level_system.hpp"
-#include <iostream>
 #include <cmath>
 #include <fstream>
 
@@ -12,11 +11,11 @@ using param = Parameters;
 using gs = GameSystem;
 
 static std::string res_path(const std::string &rel_path) {
-    std::ifstream f(rel_path);
-    if (f.good()) return rel_path;
+    if (std::ifstream(rel_path).good()) return rel_path;
+    std::string parent = "../" + rel_path;
+    if (std::ifstream(parent).good()) return parent;
     std::string fallback = "stealth_game/" + rel_path;
-    std::ifstream f2(fallback);
-    if (f2.good()) return fallback;
+    if (std::ifstream(fallback).good()) return fallback;
     return rel_path;
 }
 
@@ -24,7 +23,7 @@ std::shared_ptr<Scene> Scenes::menu;
 std::shared_ptr<Scene> Scenes::game;
 
 void MenuScene::load() {
-    _font.loadFromFile(res_path("resources/fonts/RobotoMono-Regular.ttf"));
+    _font.loadFromFile(res_path("assets/fonts/RobotoMono-Regular.ttf"));
 
     _title_text.setFont(_font);
     _title_text.setString("CYBER INFILTRATION");
@@ -36,11 +35,11 @@ void MenuScene::load() {
     _prompt_text.setString(
         "MISSION BRIEFING:\n"
         "1. Infiltrate 3 consecutive security sectors (Sector 1 -> 2 -> 3)\n"
-        "2. Avoid Red Patrolling Guards and their vision cones\n"
+        "2. Avoid Patrolling Guards and their vision cones\n"
         "3. Hold [Shift] to SNEAK: Halves guard sight range (uses stamina battery!)\n"
         "4. Guard hits & detection damage are PERMANENT: Health does not regenerate!\n"
-        "5. Approach Amber Terminals and Hold [E] to breach security nodes\n"
-        "6. Once all terminals are hacked, exfiltrate through the Green Exit!\n\n"
+        "5. Approach Computer Terminals and Hold [E] to breach security nodes\n"
+        "6. Once all terminals are hacked, exfiltrate through the Exit Door!\n\n"
         ">> PRESS SPACE TO BEGIN CAMPAIGN <<\n\n"
         "Controls: WASD: Move | Shift: Sneak (Limited) | Hold E: Hack | Space: Select/Retry"
     );
@@ -53,6 +52,22 @@ void MenuScene::update(const float &dt) {
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Space)) {
         gs::set_active_scene(Scenes::game);
     }
+
+    sf::Vector2u res = gs::get_resolution();
+    std::string mode = gs::is_fullscreen() ? "Fullscreen" : "Windowed";
+    _prompt_text.setString(
+        "MISSION BRIEFING:\n"
+        "1. Infiltrate 3 consecutive security sectors (Sector 1 -> 2 -> 3)\n"
+        "2. Avoid Patrolling Guards and their vision cones\n"
+        "3. Hold [Shift] to SNEAK: Halves guard sight range (uses stamina battery!)\n"
+        "4. Guard hits & detection damage are PERMANENT: Health does not regenerate!\n"
+        "5. Approach Computer Terminals and Hold [E] to breach security nodes\n"
+        "6. Once all terminals are hacked, exfiltrate through the Exit Door!\n\n"
+        ">> PRESS SPACE TO BEGIN CAMPAIGN <<\n\n"
+        "Display: " + std::to_string(res.x) + "x" + std::to_string(res.y) + " (" + mode + ")\n"
+        "Graphics: [F11] Toggle Fullscreen | [F10] Cycle Resolution (800x650 / 720p / 1080p)\n"
+        "Controls: WASD: Move | Shift: Sneak | Hold E: Hack | R: Restart | Esc: Quit"
+    );
 }
 
 void MenuScene::render() {
@@ -61,26 +76,26 @@ void MenuScene::render() {
 }
 
 void GameScene::load() {
-    _font.loadFromFile(res_path("resources/fonts/RobotoMono-Regular.ttf"));
+    _font.loadFromFile(res_path("assets/fonts/RobotoMono-Regular.ttf"));
 
     if (!_audio_loaded) {
-        if (_buf_hack.loadFromFile(res_path("resources/audio/hack_tick.wav"))) _snd_hack.setBuffer(_buf_hack);
-        if (_buf_done.loadFromFile(res_path("resources/audio/terminal_done.wav"))) _snd_done.setBuffer(_buf_done);
-        if (_buf_alert.loadFromFile(res_path("resources/audio/alert.wav"))) _snd_alert.setBuffer(_buf_alert);
-        if (_buf_hit.loadFromFile(res_path("resources/audio/impact.wav"))) _snd_hit.setBuffer(_buf_hit);
-        if (_buf_sneak.loadFromFile(res_path("resources/audio/sneak_on.wav"))) _snd_sneak.setBuffer(_buf_sneak);
-        if (_buf_win.loadFromFile(res_path("resources/audio/level_win.wav"))) _snd_win.setBuffer(_buf_win);
-        if (_buf_defeat.loadFromFile(res_path("resources/audio/defeat.wav"))) _snd_defeat.setBuffer(_buf_defeat);
+        if (_buf_hack.loadFromFile(res_path("assets/audio/hack_tick.wav"))) _snd_hack.setBuffer(_buf_hack);
+        if (_buf_done.loadFromFile(res_path("assets/audio/terminal_done.wav"))) _snd_done.setBuffer(_buf_done);
+        if (_buf_alert.loadFromFile(res_path("assets/audio/alert.wav"))) _snd_alert.setBuffer(_buf_alert);
+        if (_buf_hit.loadFromFile(res_path("assets/audio/impact.wav"))) _snd_hit.setBuffer(_buf_hit);
+        if (_buf_sneak.loadFromFile(res_path("assets/audio/sneak_on.wav"))) _snd_sneak.setBuffer(_buf_sneak);
+        if (_buf_win.loadFromFile(res_path("assets/audio/level_win.wav"))) _snd_win.setBuffer(_buf_win);
+        if (_buf_defeat.loadFromFile(res_path("assets/audio/defeat.wav"))) _snd_defeat.setBuffer(_buf_defeat);
         _audio_loaded = true;
     }
 
     if (!_textures_loaded) {
-        _tex_hacker.loadFromFile(res_path("resources/8bit/hacker.png"));
-        _tex_guard.loadFromFile(res_path("resources/8bit/guard.png"));
-        _tex_computer.loadFromFile(res_path("resources/8bit/computer.png"));
-        _tex_hacked_computer.loadFromFile(res_path("resources/8bit/hacked_computer.png"));
-        _tex_closed_door.loadFromFile(res_path("resources/8bit/closed_door.png"));
-        _tex_open_door.loadFromFile(res_path("resources/8bit/open_door.png"));
+        _tex_hacker.loadFromFile(res_path("assets/sprites/hacker.png"));
+        _tex_guard.loadFromFile(res_path("assets/sprites/guard.png"));
+        _tex_computer.loadFromFile(res_path("assets/sprites/computer.png"));
+        _tex_hacked_computer.loadFromFile(res_path("assets/sprites/hacked_computer.png"));
+        _tex_closed_door.loadFromFile(res_path("assets/sprites/closed_door.png"));
+        _tex_open_door.loadFromFile(res_path("assets/sprites/open_door.png"));
 
         _tex_hacker.setSmooth(true);
         _tex_guard.setSmooth(true);
@@ -175,7 +190,6 @@ void GameScene::load() {
 }
 
 void GameScene::unload() {
-    // Destroy wall bodies before shutting down the Box2D world
     _walls.reset();
     Physics::shutdown();
     Scene::unload();
@@ -183,7 +197,7 @@ void GameScene::unload() {
 
 void GameScene::load_level(int level_num) {
     _current_level = level_num;
-    std::string level_path = res_path("resources/levels/level" + std::to_string(_current_level) + ".txt");
+    std::string level_path = res_path("assets/levels/level" + std::to_string(_current_level) + ".txt");
     ls::load_level(level_path, param::tile_size);
 
     _walls.reset();
@@ -203,7 +217,6 @@ void GameScene::respawn() {
     _player_health = 100.0f;
     _hit_cooldown = 0.0f;
     _door_unlocked = false;
-    _game_won = false;
     _game_lost = false;
     _level_cleared = false;
     _was_exposed = false;
@@ -247,12 +260,10 @@ void GameScene::respawn() {
         auto guard = std::make_shared<Entity>();
         guard->set_position(ls::get_tile_position(enemy_tiles[i]) + sf::Vector2f(param::tile_size * 0.5f, param::tile_size * 0.5f));
 
-        // Add GuardComponent first so the vision cone renders beneath the guard sprite
         auto g_comp = guard->add_component<GuardComponent>();
         auto g_sprite = guard->add_component<SpriteComponent>();
         g_sprite->set_texture(_tex_guard, 30.0f);
 
-        // Assign vertical patrol if the guard stands in an open vertical shaft (>= 5 tiles tall)
         int gx = enemy_tiles[i].x;
         int gy = enemy_tiles[i].y;
         int v_run = 0;
@@ -271,6 +282,17 @@ void GameScene::respawn() {
 
         _entities.list.push_back(guard);
         _guards.push_back(guard);
+    }
+}
+
+void GameScene::_damage_player(float amount) {
+    _player_health -= amount;
+    if (_player_health <= 0.0f) {
+        _player_health = 0.0f;
+        if (!_game_lost) {
+            _snd_defeat.play();
+        }
+        _game_lost = true;
     }
 }
 
@@ -303,15 +325,6 @@ void GameScene::update(const float &dt) {
         if (sf::Keyboard::isKeyPressed(sf::Keyboard::Space) ||
             sf::Keyboard::isKeyPressed(sf::Keyboard::R)) {
             respawn();
-            return;
-        }
-        return;
-    }
-
-    if (_game_won) {
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Space) ||
-            sf::Keyboard::isKeyPressed(sf::Keyboard::R)) {
-            load_level(1);
             return;
         }
         return;
@@ -447,14 +460,7 @@ void GameScene::update(const float &dt) {
     _was_exposed = exposed_to_guard;
 
     if (exposed_to_guard) {
-        _player_health -= dt * 18.0f;
-        if (_player_health <= 0.0f) {
-            _player_health = 0.0f;
-            if (!_game_lost) {
-                _snd_defeat.play();
-            }
-            _game_lost = true;
-        }
+        _damage_player(dt * 18.0f);
     }
 
     if (_hit_cooldown > 0.0f) {
@@ -463,11 +469,11 @@ void GameScene::update(const float &dt) {
 
     for (auto &g : _guards) {
         sf::Vector2f diff = p_pos - g->get_position();
-        float dist = sqrt(diff.x * diff.x + diff.y * diff.y);
+        float dist = std::sqrt(diff.x * diff.x + diff.y * diff.y);
         const float contact_radius = param::entity_size * 2.0f + 2.0f;
         if (dist < contact_radius && _hit_cooldown <= 0.0f) {
             _snd_hit.play();
-            _player_health -= 25.0f;
+            _damage_player(25.0f);
             _hit_cooldown = 1.0f;
 
             if (dist > 0.001f) {
@@ -479,14 +485,6 @@ void GameScene::update(const float &dt) {
                 if (!gc.empty()) {
                     gc[0]->apply_impulse(-knock_dir * (param::knockback_speed * 0.45f));
                 }
-            }
-
-            if (_player_health <= 0.0f) {
-                _player_health = 0.0f;
-                if (!_game_lost) {
-                    _snd_defeat.play();
-                }
-                _game_lost = true;
             }
             break;
         }

@@ -57,7 +57,6 @@ private:
     float _player_health = 100.0f;
     float _hit_cooldown = 0.0f;
     bool _door_unlocked = false;
-    bool _game_won = false;
     bool _game_lost = false;
 
     int _current_level = 1;
@@ -87,8 +86,8 @@ private:
 
     void load_level(int level_num);
     void respawn();
+    void _damage_player(float amount);
 
-    // Kept separate from _entities so respawn() can reset actors without rebuilding static level walls.
     std::shared_ptr<Entity> _walls;
 
 public:

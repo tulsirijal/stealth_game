@@ -1,5 +1,7 @@
 #include "ecm.hpp"
 #include "renderer.hpp"
+#include <algorithm>
+#include <stdexcept>
 
 void EntityManager::update(const float &dt){
   for (size_t i = 0; i < list.size(); i++) {
@@ -75,8 +77,8 @@ Entity::~Entity() {
   while (deli != _components.size()) {
     deli = _components.size();
     _components.erase(
-        remove_if(_components.begin(), _components.end(),
-                  [](auto& sp) { return (sp.use_count() <= 1); }),
+        std::remove_if(_components.begin(), _components.end(),
+                       [](auto& sp) { return (sp.use_count() <= 1); }),
         _components.end());
   }
 

@@ -1,5 +1,4 @@
 #include "physics.hpp"
-#include <cmath>
 
 b2WorldId Physics::_world_id = b2_nullWorldId;
 

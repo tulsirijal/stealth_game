@@ -76,9 +76,11 @@ void LevelSystem::load_level(const std::string& path, float tile_size) {
     case 'n':
       temp_tiles.push_back(ENEMY);
       break;
+    case '\r':
+      continue;
     case '\n':      // end of line
       if (w == 0) { // if we haven't written width yet
-        w = i;      // set width
+        w = x;      // set width
       }
       x = 0;
       h++; // increment height

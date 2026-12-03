@@ -3,7 +3,6 @@
 #include <SFML/Graphics.hpp>
 #include <cstdint>
 
-// Raycasts default to CAT_WALL so actor circle colliders don't block guard line-of-sight.
 enum PhysicsCategory : uint64_t {
     CAT_WALL   = 1ULL << 0,
     CAT_PLAYER = 1ULL << 1,

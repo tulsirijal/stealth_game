@@ -5,24 +5,6 @@
 #include <memory>
 #include <vector>
 
-class ShapeComponent : public Component {
-public:
-    ShapeComponent() = delete;
-    explicit ShapeComponent(Entity *const p);
-
-    void update(const float &dt) override;
-    void render() override;
-
-    sf::Shape &get_shape() const;
-
-    template <typename T, typename... Targs>
-    void set_shape(Targs... params) {
-        _shape.reset(new T(params...));
-    }
-protected:
-    std::shared_ptr<sf::Shape> _shape;
-};
-
 class SpriteComponent : public Component {
 public:
     SpriteComponent() = delete;
@@ -49,15 +31,9 @@ public:
     ActorMovementComponent() = delete;
     ~ActorMovementComponent() override;
 
-    float get_speed() const;
-    void set_speed(float speed);
-
-    // Blends velocity toward target so external impulses (knockback) decay naturally instead of being overwritten.
     void steer_velocity(const sf::Vector2f &desired_velocity, float dt);
     void apply_impulse(const sf::Vector2f &velocity_impulse);
-
     sf::Vector2f get_velocity() const;
-    void teleport(const sf::Vector2f &pos);
     void sync_from_physics();
 
     void render() override {}
@@ -91,7 +67,6 @@ private:
     float _stamina = 4.0f;
     float _max_stamina = 4.0f;
     sf::Vector2f _facing{1.0f, 0.0f};
-    sf::CircleShape _visor;
     sf::CircleShape _stealth_ring;
 };
 
@@ -105,7 +80,6 @@ public:
     void update(const float &dt) override;
     void render() override;
 
-    State get_state() const { return _state; }
     bool is_seeing_player() const { return _seeing_player; }
     sf::Vector2f get_direction() const { return _direction; }
     void set_patrol_direction(sf::Vector2f dir);
@@ -120,6 +94,7 @@ private:
     float _search_timer = 0.0f;
 
     bool _can_see_player(const sf::Vector2f &player_pos, bool player_sneaking);
+    void _turn_toward(const sf::Vector2f &target_dir, float dt);
     void _update_vision_cone();
 };
 
@@ -132,7 +107,6 @@ public:
     void render() override;
 
     bool is_hacked() const { return _hacked; }
-    float get_progress() const { return _progress; }
     void add_progress(float delta);
 
 private:
@@ -147,8 +121,6 @@ private:
     sf::RectangleShape _bar;
 };
 
-
-// Merges horizontal runs of WALL tiles into static Box2D boxes for collision and raycasts.
 class WallColliderComponent : public Component {
 public:
     WallColliderComponent() = delete;
