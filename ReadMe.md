@@ -29,13 +29,7 @@ All third-party libraries are bundled under `lib/` (no internet fetching require
 | **SFML** | 2.6.2 | Graphics, Window, System, Audio (`lib/SFML`) |
 | **Box2D** | 3.1.0 | 2D physics, collisions, and raycasts (`lib/box2d`) |
 
-### Linux System Packages (for building SFML from source)
-On Ubuntu / Debian:
-```bash
-sudo apt install build-essential cmake libx11-dev libxrandr-dev libxcursor-dev \
-  libxi-dev libudev-dev libgl1-mesa-dev libopenal-dev libflac-dev \
-  libvorbis-dev libfreetype6-dev
-```
+
 
 ## How to Compile & Run (Release)
 
